@@ -103,15 +103,18 @@ The palette roles: [theme-core-palettes.md](../../references/theme-core-palettes
 - **Muted text is `--container--text-deemphasis`** everywhere: it is declared on every theme
   element and again inside `filled`.
 - **The variables are the same colours Angular Material's components take** through the adapter
-  (`--mat-sys-primary` is `--color--primary`). An app's own styles read the cp-theming variable.
+  (`--mat-sys-primary` is `--color--primary`). A component of the app's own reads the cp-theming
+  variable. Changing a Material component is the other case: that goes through Material's own
+  tokens (`cp-theming:angular`).
 
 ## Mistakes to avoid
 
 - A hex, `rgb()` or `oklch()` literal, or a pixel value that is a spacing or a radius, in a
   component. Read the token.
 - `darken()`, `lighten()`, `color.adjust()`, `color-mix()` to get a shade the palette already has.
-- `--mat-sys-*` in the app's own styles. They exist only where the Material adapter is loaded, and
-  the cp-theming variable beside each is the same colour.
+- `--mat-sys-*` in a component of the app's own. They exist only where the Material adapter is
+  loaded, and the cp-theming variable beside each is the same colour. Material's tokens are for
+  changing a Material component.
 - A `prefers-color-scheme` query, a `.dark` selector or `light-dark()` of two literals. The tokens
   already follow `themeMode`, on any element.
 - `tone="dark"` or `tone="light"`: only the six mode-relative values work. For a fixed shade read
