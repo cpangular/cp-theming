@@ -48,26 +48,30 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
-| To do this                                    | Use                                                                                                              |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| read the theme or mode                        | `ThemeService`: the signals `theme`, `mode`, `effectiveMode`, `availableThemes`                                  |
-| change it and save it                         | `themes.setTheme(name)`, `themes.setMode(ThemeMode.DARK)`                                                        |
-| bind a theme, mode or density on an element   | `[theme]`, `[themeMode]`, `[themeDensity]`, `[themeDensityLower]`, `[themeDensityHigher]` (import the directive) |
-| a fixed theme or mode on an element           | the plain attribute, `theme="rose-red" themeMode="dark"`: no directive                                           |
-| bind a palette                                | `[attr.palette]="name"`: `palette`, `bg`, `filled` and the rest have no directive                                |
-| no flash of the default theme on reload       | `themeHeadSnippet` in an inline `<script>` in `<head>`, ahead of the stylesheets                                 |
-| recolour one Material component               | `palette="secondary"` on it or around it                                                                         |
-| a Material component in another theme or mode | `theme="…"` or `themeMode="…"` around it                                                                         |
-| change every Material outline                 | pass the surface a `$stroke` in the theme                                                                        |
-| change one Material token for a region        | set the `--mat-…` token on a wrapper: it inherits                                                                |
+| To do this                                    | Use                                                                                                                   |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| read the theme or mode                        | `ThemeService`: the signals `theme`, `mode`, `effectiveMode`, `availableThemes`                                       |
+| change it and save it                         | `themes.setTheme(name)`, `themes.setMode(ThemeMode.DARK)`                                                             |
+| bind a theme, mode or density on an element   | `[theme]`, `[themeMode]`, `[themeDensity]`, `[themeDensityLower]`, `[themeDensityHigher]` (import the directive)      |
+| a fixed theme or mode on an element           | the plain attribute, `theme="rose-red" themeMode="dark"`: no directive                                                |
+| bind a palette                                | `[attr.palette]="name"`: `palette`, `bg`, `filled` and the rest have no directive                                     |
+| no flash of the default theme on reload       | `themeHeadSnippet` in an inline `<script>` in `<head>`, ahead of the stylesheets                                      |
+| recolour one Material component               | `palette="secondary"` on it or around it                                                                              |
+| a Material component in another theme or mode | `theme="…"` or `themeMode="…"` around it                                                                              |
+| change every Material outline                 | pass the surface a `$stroke` in the theme                                                                             |
+| change a Material component                   | Material's own tokens: the `--mat-…` component token, or `mat.<component>-overrides()`, on the component or a wrapper |
 
 ## Rules the docs rest on
 
 - **In an app on cp-theming this takes the place of Material's own theming.** General Angular
   Material guidance delivers a look with `mat.theme()` and styles with `--mat-sys-*` tokens. Here
-  the look is the cp-theming theme, the adapter is the only thing that writes Material's tokens,
-  and the app's own styles read cp-theming variables. Using the Material component wherever
-  Material has one still holds.
+  the look is the cp-theming theme and the adapter maps it onto Material's system tokens. Using
+  the Material component wherever Material has one still holds.
+- **A component of the app's own reads cp-theming's tokens; a change to a Material component uses
+  Material's.** For a custom component the cp-theming variables are preferred (`--color--*`,
+  `--space--*`, `--shape--*`). To modify a Material or Angular Material component, set its
+  `--mat-…` component token or include `mat.<component>-overrides()`, on the component or on a
+  wrapper, and give it a cp-theming variable as the value where one fits.
 - **Each `--mat-sys-*` colour role is a cp-theming variable**: `--mat-sys-primary` is
   `--color--primary`, `--mat-sys-surface-container` is `--color--surface--container`,
   `--mat-sys-outline` is `--color--surface--stroke`. The table is in
@@ -91,7 +95,8 @@ export const appConfig: ApplicationConfig = {
 
 - `mat.theme()`, `mat.define-theme()`, `mat.all-component-themes()` or a Material palette beside
   the adapter. The adapter declares the system tokens; the colours come from the cp-theming theme.
-- Hand-writing `--mat-sys-*` values, or reading `--mat-sys-*` in the app's own component styles.
+- Redefining the `--mat-sys-*` system tokens by hand, or reading `--mat-sys-*` in a component of
+  the app's own. A Material component's own token is the place to change that component.
 - Including the adapter before the themes, or `define-ng-material-core-theme()` once per theme: it
   is once per app.
 - A theme service, a `localStorage` key or a `prefers-color-scheme` listener of the app's own.
