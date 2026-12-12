@@ -11,6 +11,7 @@
     "build.demo-core": "wireit",
     "build.docs": "wireit",
     "test": "wireit",
+    "sync.skills": "pnpm --filter @cpangular/cp-theming-skills run sync",
     "fix": "wireit",
     "gitflow": "gitflow",
     "prepare": "wireit",
@@ -129,7 +130,8 @@
       "dependencies": [
         "test.core",
         "test.material",
-        "test.docs"
+        "test.docs",
+        "test.skills"
       ]
     },
     "test.core": {
@@ -140,6 +142,9 @@
     },
     "test.docs": {
       "command": "pnpm --filter docs test"
+    },
+    "test.skills": {
+      "command": "pnpm --filter @cpangular/cp-theming-skills test"
     }
   },
   "devDependencies": {

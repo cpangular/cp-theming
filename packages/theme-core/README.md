@@ -29,8 +29,8 @@ npm install @cpangular/cp-theming-core
 
 ```html
 <body>
-  <section palette="primary" container>Primary surface</section>
-  <button palette="warn">Warning action</button>
+  <section palette="primary" bg container>A tinted, padded panel</section>
+  <button palette="warn" filled>Warning action</button>
 </body>
 ```
 
@@ -195,7 +195,9 @@ These names are registered and derived once by `define-core-theme()`: `brand`, `
 | `--color--{name}--contrast` | Black or white — whichever contrasts best |
 | `--color--{name}--dark` / `--light` | Lightness step (±0.12) |
 | `--color--{name}--darker` / `--lighter` | Lightness step (±0.24) |
-| `--color--{name}--high` / `--low` | Mode-relative aliases (flips direction in dark mode) |
+| `--color--{name}--darkest` / `--lightest` | Lightness step (±0.36) |
+| `--color--{name}--high` / `--higher` / `--highest`, `--low` / `--lower` / `--lowest` | Mode-relative aliases of the six steps: `high` is darker in light mode and lighter in dark mode, `low` the other way |
+| `--color--{name}--{step}--contrast` | Black or white for text on that step |
 | `--color--{name}--bg` | Background/container role |
 | `--color--{name}--bg--contrast` | Contrast against bg role |
 | `--color--{name}--bg--high` / `--low` | Bg lightness modifiers |
@@ -230,40 +232,51 @@ Palette scopes work independently of theme scopes. A `[palette]` attribute activ
 
 ### Surface styling
 
-These attributes require a `[palette]` on the same element:
+Each attribute is one layer, and they combine. They require a `[palette]` on the same element:
 
 ```html
-<!-- bg from palette bg role, text auto-contrasted -->
-<section palette="primary" container>...</section>
+<!-- tonal fill from the palette's bg role; the text keeps the palette's colour -->
+<section palette="primary" bg>...</section>
 
-<!-- solid fill from palette identity color -->
+<!-- solid fill from the palette's identity color; the text is its contrast -->
 <div palette="secondary" filled>...</div>
 
-<!-- transparent bg, inset border from palette stroke role -->
+<!-- inset border from the palette's stroke role; no fill -->
 <div palette="primary" outlined>...</div>
+
+<!-- padding only (density-reactive); no fill, no colour -->
+<div palette="surface" container>...</div>
+
+<!-- corner radius from the shape scale: xxs, xs, sm, md, lg, xl, xxl, full -->
+<div palette="surface" bg shape="md">...</div>
+
+<!-- a tinted, bordered, rounded, padded card -->
+<article palette="surface" bg outlined shape="lg" container>...</article>
 ```
 
-CSS vars set by surface attributes:
+CSS vars for the surface an element is on:
 
 | Variable | Description |
 |---|---|
-| `--container--text` | Blended body text color |
-| `--container--text-emphasis` | Full-contrast text |
-| `--container--text-deemphasis` | Reduced-emphasis text |
-| `--container--stroke` | Border color |
-| `--container--padding` | Density-reactive padding |
-| `--container--radius` | Corner radius |
+| `--container--text` | The text colour: the contrast of the fill, or of the background outside any `filled` element |
+| `--container--text-emphasis` | The same |
+| `--container--text-deemphasis` | Muted text: that contrast mixed with the fill or the background |
+| `--container--stroke` | The border colour `outlined` draws |
+| `--container--padding` | Set it to change the padding `container` applies (default `--space--lg`) |
+| `--container--radius` | Set it to round the corners without `shape` (needs `container` or `shape` on the element) |
+
+The mixins behind the attributes (`t.bg()`, `t.filled()`, `t.outlined()`, `t.container()`, `t.shape()`), their modifiers and how the layers are drawn: [docs/apply.md](docs/apply.md).
 
 ### Tone modifiers
 
-Lighten or darken the active palette within a scope:
+Move the active palette to another step of its ladder within a scope. The steps follow the mode:
 
 ```html
-<div palette="primary" tone="high">...</div>   <!-- darker in light / lighter in dark -->
-<div palette="primary" tone="low">...</div>    <!-- lighter in light / darker in dark -->
-<div palette="primary" tone="dark">...</div>   <!-- always darker -->
-<div palette="primary" tone="light">...</div>  <!-- always lighter -->
+<div palette="primary" tone="high" filled>...</div>   <!-- darker in light / lighter in dark -->
+<div palette="primary" tone="low" filled>...</div>    <!-- lighter in light / darker in dark -->
 ```
+
+`higher`, `highest`, `lower` and `lowest` go two and three steps. Any other value does nothing.
 
 ### Elevation
 
@@ -417,4 +430,45 @@ The adaptor map supports four optional hook mixins:
 
 ## Browser Requirements
 
-Requires CSS relative color syntax (`oklch(from var(--x) …)`), supported in all modern browsers since mid-2024. Not supported in IE11 or older Safari.
+Requires `light-dark()`, `@property` and CSS relative color syntax (`oklch(from var(--x) …)`). The expected floor is Chrome 123, Firefox 128 and Safari 17.5.
+
+---
+
+## TypeScript API
+
+The package's JavaScript entry reads and writes the `theme` and `themeMode` attributes and saves the selection. It has no dependencies and touches no storage when imported. Every function takes an optional element and works on `<html>` without one.
+
+```ts
+import {
+  ThemeMode,
+  ThemeStorage,
+  configurePersistence,
+  restoreTheme,
+  restoreMode,
+  setTheme,
+  setMode,
+} from '@cpangular/cp-theming-core';
+
+configurePersistence(ThemeStorage.LOCAL); // once, at startup
+restoreTheme();
+restoreMode();
+
+setTheme('rose-red'); // sets <html theme="rose-red"> and saves it
+setMode(ThemeMode.DARK); // sets <html themeMode="dark"> and saves it
+```
+
+| Export | What it does |
+|---|---|
+| `getTheme(el?)`, `setTheme(name, el?)`, `clearTheme(el?)` | The `theme` attribute. `setTheme` also saves the name when persistence is on |
+| `getMode(el?)`, `setMode(mode, el?)` | The `themeMode` attribute, as a `ThemeMode` (`AUTO`, `LIGHT`, `DARK`, `INVERT`); `AUTO` when the attribute is missing |
+| `getEffectiveMode(el?)` | `LIGHT` or `DARK`: the element's mode, with `AUTO` and `INVERT` read as the system's preference |
+| `getPreferredMode(el?)` | The system's `prefers-color-scheme`; `LIGHT` where there is no window |
+| `watchTheme(callback, { element }?)`, `watchMode(callback, { element }?)` | Call back when the attribute changes (and, for the mode, when the system preference changes while the mode is `AUTO` or `INVERT`). Each returns a function that stops watching |
+| `getAvailableThemes(doc?)` | The theme names found as `[theme="…"]` selectors in the document's loaded stylesheets |
+| `configurePersistence(storage)`, `getPersistence()` | Where the selection is saved: `ThemeStorage.NONE` (the default), `SESSION` or `LOCAL`. `NONE` also removes what was saved |
+| `restoreTheme(el?)`, `restoreMode(el?)` | Apply the saved theme and mode; each returns what it restored, or `null` |
+| `themeHeadSnippet` | JavaScript source for an inline `<script>` in `<head>`: applies the saved theme and mode to `<html>` before the first paint, so a reload does not flash the default |
+| `enableRelativeDensity(root?)` | Turns on the `themeDensityLower="N"` and `themeDensityHigher="N"` attributes: N steps more compact or more spacious than the density around the element. Returns a function that stops it |
+| `ATTR_THEME`, `ATTR_MODE`, `PERSIST_CONFIG_KEY`, `PERSIST_THEME_KEY`, `PERSIST_MODE_KEY` | The attribute names and storage keys |
+
+In an Angular app, [`@cpangular/cp-theming-ng-core`](../theme-ng-core/README.md) wraps these as a service, directives and a provider.
