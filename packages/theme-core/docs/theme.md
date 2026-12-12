@@ -131,7 +131,7 @@ $density: t.density($scale: 0)
 
 Density is **not** light/dark varying. The `[themeDensity="N"]` HTML attribute overrides density in a subtree at any level in the DOM, independent of the theme.
 
-Emits `--space--*` tokens. See [css-variables.md](css-variables.md#spacing).
+Emits `--space--*` tokens. See [css-variables.md](css-variables.md#spacing--density-reactive-tokens).
 
 ---
 
@@ -202,7 +202,7 @@ A level's light and dark shadow may differ in their colours only: `light-dark()`
 
 ---
 
-## `@include t.define-theme($name, $theme, $default?, $dedupe?)`
+## `@include t.define-theme($name, $theme, $default?, $dedupe?, $adaptor?)`
 
 Emits all CSS custom property declarations for a theme.
 
@@ -212,8 +212,9 @@ Emits all CSS custom property declarations for a theme.
 | `$theme` | — | Theme object from `t.theme()`. |
 | `$default` | `false` | Also apply on `:where(:root)` so the theme is active without a `theme` attribute. Zero specificity: any `theme` attribute and any author `:root` rule beat it, so several default themes can be loaded at once. |
 | `$dedupe` | `true` | Accepted for compatibility; nothing is left to dedupe. |
+| `$adaptor` | `()` | Hooks from an adapter package, such as `mat.adaptor()` from `@cpangular/cp-theming-ng-material`: `define-theme-before` / `define-theme-after` (called with the theme name, around the theme rule) and `define-palette-before` / `define-palette-after` (called with a palette name, once per name, at root level). |
 
-The rule holds **only what the author passed** to `t.theme()`: for each palette the light and dark colour of the colour role and of any explicit `$bg` / `$stroke` / `$focus` (`--color--{name}[--role]--mode-light` / `--mode-dark`, each followed by its joined token; `$brand` is the `brand` palette), for each palette of the chain the theme left out that follows from one it passed, the pair pointed at the colour core generates (`var(--theme--_generated--{name}--{mode})`, see [palettes.md](palettes.md#how-it-works)), the passed keys of each sub-config, and the light and dark values of the mode-varying percentages (`--weight--*--mode-light` / `--mode-dark`, `--elevation-N--tint--mode-light` / `--mode-dark`). `background` and `surface` always carry their bg pair, which is their base (even under a `$color` override): core only joins it. Everything else — every derivation, every default, the mode rules — is declared once by `define-core-theme()`. A theme nested inside another therefore inherits whatever it did not pass and nothing upstream of it generates (a nested theme that passes only `primary` gets its own secondary and tertiary; see [palettes.md](palettes.md#nested-themes)), including an outer `background` / `surface` base as those palettes' bg role, and does not inherit the outer theme's explicit `$bg` / `$stroke` / `$focus` on any other palette (core re-derives those on every `[theme]` element). A `$default` theme that uses a custom palette name also derives that name inside its own rule, ahead of its explicit roles (see [custom palette names](#core-palette-initial-values)).
+The rule holds **only what the author passed** to `t.theme()`: for each palette the light and dark colour of the colour role and of any explicit `$bg` / `$stroke` / `$focus` / `$text` (`--color--{name}[--role]--mode-light` / `--mode-dark`, each followed by its joined token; `$brand` is the `brand` palette), for each palette of the chain the theme left out that follows from one it passed, the pair pointed at the colour core generates (`var(--theme--_generated--{name}--{mode})`, see [palettes.md](palettes.md#how-it-works)), the passed keys of each sub-config, and the light and dark values of the mode-varying percentages (`--weight--*--mode-light` / `--mode-dark`, `--elevation-N--tint--mode-light` / `--mode-dark`). `background` and `surface` always carry their bg pair, which is their base (even under a `$color` override): core only joins it. Everything else — every derivation, every default, the mode rules — is declared once by `define-core-theme()`. A theme nested inside another therefore inherits whatever it did not pass and nothing upstream of it generates (a nested theme that passes only `primary` gets its own secondary and tertiary; see [palettes.md](palettes.md#nested-themes)), including an outer `background` / `surface` base as those palettes' bg role, and does not inherit the outer theme's explicit `$bg` / `$stroke` / `$focus` on any other palette (core re-derives those on every `[theme]` element). A `$default` theme that uses a custom palette name also derives that name inside its own rule, ahead of its explicit roles (see [custom palette names](#core-palette-initial-values)).
 
 ```scss
 @include t.define-theme('ocean', $ocean-theme, $default: true);
@@ -261,7 +262,7 @@ Emits everything that is theme-independent and shared across all themes. Call on
 - **The `themeMode` rules** for `light`, `dark`, `auto` and `invert`, each wrapped in `:where()`, setting `color-scheme` and a private 0/1 mode flag. They match the `[themeMode]` element itself, so a mode works on any element.
 - **`:where(:root, [theme])`** — the generated colour of each palette of the chain, as a private variable (primary from the brand; secondary and tertiary from primary; background and surface from the brand), which the root and each theme rule take by reference for the palettes a theme left out, and every derivation for the ten core palette names (the auto `--bg`, `--stroke` and `--focus` roles, derived into their registered pairs from the colour pair and then joined; the 7-step ladders, contrasts, mode-relative aliases and tints) and the typography role fonts.
 - **`:where(:root, [theme], [themeMode])`** — every mode-varying percentage (weights, elevation tints) picked arithmetically from its light and dark value and the mode flag. CSS `light-dark()` is never used for a percentage.
-- **`[palette="name"]`** selection rules for the core names, and the **`[container]`, `[filled]`, `[outlined]`, `[tone="…"]`, `[elevated="N"]`** attribute rules
+- **`[palette="name"]`** selection rules for the core names, and the **`[bg]`, `[filled]`, `[outlined]`, `[container]`, `[shape="…"]`, `[tone="…"]`** attribute rules (each with `[palette]` on the same element) and **`[elevated="N"]`**: see [apply.md](apply.md#html-attributes-emitted-by-define-core-theme)
 - **`[themeDensity="N"]`** density scope selectors (−5 to +5)
 
 Rules that only declare custom properties have zero specificity (`:where()`). A named theme's rule is `:where([theme="name"]):not(cp-theming-none)` — specificity (0,0,1), from the `:not()` of a type selector no element has — so it beats every default in any load order and still loses to an author's own `:root { --color--primary: … }` wherever that is placed, including on the element that carries the `theme` attribute (a plain `[theme="name"]` would tie with `:root` there and win on source order). Per-element attribute scopes (`[palette]`, `[themeDensity]`) and the apply layers keep attribute specificity so they beat a theme rule on the same element. An author's `:root` rule cannot beat a theme set on a *descendant* element: the descendant's own declaration always wins over an inherited value.
@@ -322,12 +323,12 @@ The same rule ships compiled as `css/base` (`dist/base.css`), for an app without
 
 | Group | Count | Type | Why registration is needed |
 |-------|-------|------|---------------------------|
-| `--color--{name}--mode-light` / `--mode-dark`, and the same for `--bg`, `--stroke`, `--focus` | 4 roles × 2 modes × 10 core palettes = 80 | `<color>` | The light and dark colour of each role, `brand` and `tertiary` included. These are what a theme switch transitions. Core derives the auto `--bg`, `--stroke` and `--focus` into these pairs, and generates the colour pair of a palette the theme did not pass into them, so a switch between an auto or generated colour and an explicit one crossfades too |
+| `--color--{name}--mode-light` / `--mode-dark`, and the same for `--bg`, `--stroke`, `--focus` and, for the eight accent palettes, `--text` | 4 roles × 2 modes × 10 core palettes + 2 × 8 = 96 | `<color>` | The light and dark colour of each role, `brand` and `tertiary` included. These are what a theme switch transitions. Core derives the auto `--bg`, `--stroke` and `--focus` into these pairs, and generates the colour pair of a palette the theme did not pass into them, so a switch between an auto or generated colour and an explicit one crossfades too |
 | `--weight--*` | 13 | `<percentage>` | Used as `color-mix()` blend amount — browser can't interpolate without a type |
 | `--density-scale` | 1 | `<number>` | Drives `calc()` in space tokens |
 | `--space--*` | 7 | `<length>` | Density/spacing transitions |
 | `--shape--*` | 8 | `<length>` | Radius transitions |
-| **Total** | **109** | | |
+| **Total** | **125** | | |
 
 Not registered: the role tokens themselves (`--color--{name}`, `--bg`, `--stroke`, `--focus`), every derivative (`--contrast`, `--dark`, `--high`, `--tint-*`, …), the `--palette-color*` scope vars and the `--container--*` surface vars. A role token is declared as `light-dark(var(--…--mode-light), var(--…--mode-dark))` and a derivative as `oklch(from var(--…) …)`, so they resolve **where they are used**, against the `color-scheme` of that element. That is what makes `themeMode` work on a plain element, inside a `[palette]` scope and inside a nested theme. A derivative that embeds a mode-varying weight — the tints, and the `[filled]` layer's `--container--text-deemphasis` — reads that weight's `--mode-light` / `--mode-dark` pair inside `light-dark()` for the same reason: a percentage substituted at the declaring element would not follow a nested `themeMode`.
 
@@ -382,7 +383,7 @@ A registered colour's `initial-value` is what the pair holds when nothing declar
 
 Only the colour roles of `brand` and of the semantic palettes are ever seen: every other value in the table is replaced on the root, by the generated pair or by the bg, stroke and focus core derives from the colour role.
 
-A custom palette name (any name beyond the 10 above) gets its eight registrations, its derivations on `:where([theme])` and its `[palette="name"]` rule once per compiled stylesheet, at root level, from the first `define-theme()` that uses it, with `initial-value: transparent` (focus: `oklch(0.3 0 0)`). The derivations do not match `:root`: a second, separately compiled stylesheet that uses the same name repeats them later in the cascade, and on `:root` that copy would beat a default theme's explicit `$bg` / `$stroke` / `$focus`. A `$default` theme therefore derives its custom names inside its own rule, ahead of its explicit roles.
+A custom palette name (any name beyond the 10 above) gets its ten registrations (the four roles and the text role, light and dark), its derivations on `:where([theme])` and its `[palette="name"]` rule once per compiled stylesheet, at root level, from the first `define-theme()` that uses it, with `initial-value: transparent` (focus: `oklch(0.3 0 0)`). The derivations do not match `:root`: a second, separately compiled stylesheet that uses the same name repeats them later in the cascade, and on `:root` that copy would beat a default theme's explicit `$bg` / `$stroke` / `$focus`. A `$default` theme therefore derives its custom names inside its own rule, ahead of its explicit roles.
 
 ### `initial-value` constraint
 

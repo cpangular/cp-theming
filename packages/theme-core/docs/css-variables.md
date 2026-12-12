@@ -24,6 +24,7 @@ The `color` role is the palette's primary identity. It has no role suffix in the
 | `--color--{name}--darker--contrast` | Contrast on `--darker` |
 | `--color--{name}--light--contrast` | Contrast on `--light` |
 | `--color--{name}--lighter--contrast` | Contrast on `--lighter` |
+| `--color--{name}--darkest` / `--lightest` | Lightness − 0.36 / + 0.36, each with a `--contrast` |
 | `--color--{name}--high` | Mode-relative: darker in light mode, lighter in dark mode |
 | `--color--{name}--higher` | More extreme mode-relative shift |
 | `--color--{name}--low` | Mode-relative: lighter in light mode, darker in dark mode |
@@ -32,6 +33,7 @@ The `color` role is the palette's primary identity. It has no role suffix in the
 | `--color--{name}--higher--contrast` | |
 | `--color--{name}--low--contrast` | Contrast on `--low` |
 | `--color--{name}--lower--contrast` | |
+| `--color--{name}--highest` / `--lowest` | The third mode-relative step each way, each with a `--contrast` |
 
 ### Background role (`--bg` suffix)
 
@@ -59,6 +61,8 @@ Same full set of derivatives, prefixed with `--color--{name}--stroke`:
 --color--{name}--stroke--dark  ... etc.
 ```
 
+For `background` and `surface` the low side is not a lightness step. `--stroke--low` is the line of a divider, the edge of a card or a table's row line: the stroke mixed into the palette's colour in oklab, 37.5% stroke in light mode and 44.6% in dark. That is where Material 3 has `outline-variant` between its surface and its outline, so on the presets it is about 1.7:1 against the palette's colour in light mode and 2.1:1 in dark (Material's own: 1.62:1 and 1.98:1). `--stroke--lower` and `--stroke--lowest` are two thirds and one third of that share, so the three run in order from the stroke to the colour. A `$stroke` you pass is mixed the same way. The strong side (`--stroke--high`, …) and every other palette's stroke keep the 0.12 steps.
+
 ### Tints
 
 Transparent versions of the identity color role. Opacity is the mode-varying `--weight--tint-N` weight. A tint reads the weight's `--weight--tint-N--mode-light` / `--mode-dark` pair inside `light-dark()`, so it follows a nested `themeMode`; override the pair, not the picked `--weight--tint-N` token, to change a tint's opacity.
@@ -76,6 +80,12 @@ Transparent versions of the identity color role. Opacity is the mode-varying `--
 | Variable | Description |
 |----------|-------------|
 | `--color--{name}--focus` | Per-palette focus ring color. Auto-derived as: inverted lightness + 60° hue shift from `--color--{name}`. Override via `$focus` in `t.palette()`. |
+
+### Text role
+
+| Variable | Description |
+|----------|-------------|
+| `--color--{name}--text` | The colour as text (a link, a heading). The colour with its lightness held to 0.40 at most in light mode and 0.82 at least in dark, same hue, inside sRGB. Every palette but `background` and `surface`. Override via `$text` in `t.palette()`. |
 
 ### Surface containers
 
@@ -99,20 +109,20 @@ The surface only. Five colours a small step from `--color--surface`, for a card,
 
 ## Palette-color — active palette scope
 
-Set by `t.apply-palette($name)` or the `[palette="name"]` attribute. Point at the current palette's `--color--{name}--*` vars. All Layer 2 mixins read from here.
+Set by `t.apply-palette($name)` or the `[palette="name"]` attribute. Point at the current palette's `--color--{name}--*` vars. The surface layers (`t.bg()`, `t.filled()`, `t.outlined()`) read from here.
 
 | Variable | Points to |
 |----------|-----------|
 | `--palette-color` | `--color--{name}` |
 | `--palette-color--contrast` | `--color--{name}--contrast` |
-| `--palette-color--dark` / `--light` / etc. | Full modifier set |
-| `--palette-color--high` / `--low` / etc. | Mode-relative aliases |
+| `--palette-color--high` / `--low` | One step of the mode-relative ladder up / down, each with a `--contrast`. A scope exposes these three steps only; `t.tone()` or `[tone]` moves the window along the ladder |
 | `--palette-color--bg` | `--color--{name}--bg` |
-| `--palette-color--bg--contrast` / etc. | Full bg derivatives |
+| `--palette-color--bg--contrast`, `--bg--high`, `--bg--low` | The same three steps of the bg role |
 | `--palette-color--stroke` | `--color--{name}--stroke` |
-| `--palette-color--stroke--contrast` / etc. | Full stroke derivatives |
+| `--palette-color--stroke--contrast`, `--stroke--high`, `--stroke--low` | The same three steps of the stroke role |
 | `--palette-color--tint-1` … `--tint-5` | Tint levels |
 | `--palette-color--focus` | Focus ring color |
+| `--palette-color--text` | `--color--{name}--text`; cleared in a `background` or `surface` scope |
 
 ---
 
@@ -125,8 +135,8 @@ The three text variables are declared by core on every theme element (`:where(:r
 | `--container--text` | The text colour: the contrast (white or black) of the fill, or of the background |
 | `--container--text-emphasis` | The same |
 | `--container--text-deemphasis` | Muted text: that contrast mixed with the fill, or the background, at `--weight--text-deemphasis-blend` (63% light, 93% dark). The Material adapter's `--mat-sys-on-surface-variant` is the same mix against the surface |
-| `--container--stroke` | Border color for the active surface |
-| `--container--stroke-width` | Set by `t.stroke()` — resolves `--stroke-width` (default 1px) |
+| `--container--stroke` | The border colour `t.outlined()` draws: the palette's stroke role, or its bg role inside `t.filled()` |
+| `--container--stroke-width` | Set by `t.outlined()` — resolves `--stroke-width` (default 1px) |
 
 ### Layout vars (set via `t.radius()` / `t.padding()`, or custom CSS)
 
@@ -149,6 +159,7 @@ The three text variables are declared by core on every theme element (`:where(:r
 | `--container--padding-inline-start` | left only |
 | `--container--padding-inline-end` | right only |
 | `--stroke-width` | Override the stroke border width (default 1px) |
+| `--bg-bleed`, `--bg-bleed-block`, `--bg-bleed-inline` | How far a fill or border reaches past an unpadded element's content (default `0.1em` block, `0.3em` inline). `t.container()` sets `--bg-bleed` to `0px` |
 
 ### Computed internal vars (read-only)
 
@@ -211,11 +222,12 @@ Set by the theme's typography config.
 
 | Variable | Description |
 |----------|-------------|
-| `--typography--plain-family` | Body text font family |
-| `--typography--brand-family` | Display/brand font family |
-| `--typography--bold-weight` | Bold font weight (default 700) |
-| `--typography--medium-weight` | Medium font weight (default 500) |
-| `--typography--regular-weight` | Regular font weight (default 400) |
+| `--text--plain-family` | Body text font family |
+| `--text--brand-family` | Display/brand font family |
+| `--text--bold-weight` | Bold font weight (default 700) |
+| `--text--medium-weight` | Medium font weight (default 500) |
+| `--text--regular-weight` | Regular font weight (default 400) |
+| `--text--{role}-{size}--font`, `--size`, `--line-height`, `--weight`, `--tracking` | The M3 type scale: `{role}` is `display`, `headline`, `title`, `body` or `label`, `{size}` is `large`, `medium` or `small` (15 scales, 5 variables each) |
 
 ---
 
@@ -307,7 +319,7 @@ Or use the HTML attribute emitted by `define-core-theme()`:
 
 ## Animation and CSS transitions
 
-`define-core-theme()` registers what animation needs and nothing derived: the light and dark colour of each core palette role (`--color--{name}[--bg|--stroke|--focus]--mode-light` / `--mode-dark`), for the ten core palettes (`brand` and `tertiary` included), and the scalars `--weight--*`, `--density-scale`, `--space--*`, `--shape--*` — 109 properties. The role tokens and every derivative are plain custom properties holding `light-dark()` and `oklch(from …)` expressions that resolve where they are used.
+`define-core-theme()` registers what animation needs and nothing derived: the light and dark colour of each core palette role (`--color--{name}[--bg|--stroke|--focus|--text]--mode-light` / `--mode-dark`), for the ten core palettes (`brand` and `tertiary` included; `background` and `surface` have no text role), and the scalars `--weight--*`, `--density-scale`, `--space--*`, `--shape--*` — 125 properties. The role tokens and every derivative are plain custom properties holding `light-dark()` and `oklch(from …)` expressions that resolve where they are used.
 
 ### Crossfading a theme switch
 

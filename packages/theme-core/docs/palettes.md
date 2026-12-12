@@ -4,17 +4,18 @@ Palettes are the foundation of every theme. Each named palette emits a family of
 
 ## Defining a palette
 
-### `t.palette($base, $color?, $bg?, $stroke?, $focus?, $contrast?)`
+### `t.palette($base, $color?, $bg?, $stroke?, $focus?, $contrast?, $text?)`
 
 Builds a single-variation palette config. Pass inside `t.light-dark()` to provide separate light and dark values.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `$base` | `oklch` color | Identity color for this variation. Used as the default for all roles. |
-| `$color` | `oklch` color | Override for the `color` role. Defaults to `$base`. |
-| `$bg` | `oklch` color | Override for the `bg` (background) role. Defaults to `$base`. |
-| `$stroke` | `oklch` color | Override for the `stroke` role. Defaults to `$base`. |
-| `$focus` | `oklch` color | Override for the focus ring color. Auto-derived when null. |
+| `$base` | any CSS color | Identity color for this variation. Every role is derived from it unless passed. oklch is recommended, not required. |
+| `$color` | color | Override for the `color` role. Defaults to `$base`. |
+| `$bg` | color | Override for the `bg` (background) role. Left out, the browser derives it from the colour: the same hue at lightness 0.92 in light mode and 0.24 in dark, with 40% of the chroma. For `background` and `surface` the bg role is the colour itself. |
+| `$stroke` | color | Override for the `stroke` role. Left out, it is derived from the colour: see [Stroke role](#stroke-role). |
+| `$focus` | color | Override for the focus ring color. Left out, it is derived: see [Focus ring](#focus-ring). |
+| `$text` | color | Override for the `text` role, the colour as text. Left out, it is derived: see [Text role](#text-role). Accent palettes only: on `background` or `surface` it is a compile error. |
 | `$contrast` | `prefer-white` \| `prefer-black` | The text colour this palette's colour and its ladder steps take wherever it reaches 3:1 on them. Left out: black or white by luminance, 4.5:1 or more. See [A palette that prefers white or black text](#a-palette-that-prefers-white-or-black-text). |
 
 ```scss
@@ -83,9 +84,9 @@ A theme passes whichever of these it has. Core generates each one it leaves out,
 | Palette | When the theme leaves it out |
 |---------|------------------------------|
 | `brand` | Never generated, never adjusted. `$brand` in `t.theme()` is the colour from your guidelines; it becomes the `brand` palette (`palette="brand"`, `--color--brand`, `--color--brand--contrast`, …) exactly as written. A theme that passes `primary` and no brand has that primary as its brand palette, exactly as passed (its explicit `$bg`, `$stroke` and `$focus` included), so `palette="brand"` paints it. A theme that passes neither inherits the brand around it; with no theme at all it is a dark grey. |
-| `primary` | The brand, moved into the lightness that reads on the page: 0.35–0.50 in light mode, 0.65–0.82 in dark mode, chroma at most 0.22 (dark mode: 0.9 × chroma first). The same numbers as `t.palette-from-brand()`. |
-| `secondary` | Primary's hue and lightness, one third of its chroma. |
-| `tertiary` | Primary's lightness, hue + 60°, half its chroma. |
+| `primary` | The brand, moved into the lightness that reads on the page: 0.35–0.45 in light mode, 0.65–0.82 in dark mode, chroma at most 0.22 (dark mode: 0.9 × chroma first). The same numbers as `t.palette-from-brand()`. |
+| `secondary` | Primary's hue and lightness, one third of its chroma, 0.04 at least (never more than primary's own). |
+| `tertiary` | Primary's lightness, hue + 60°, half its chroma, 0.08 at least (never more than primary's own). |
 | `background` | The brand's hue at lightness 0.97 / 0.17, chroma 0.006 at most. The same numbers as `t.background-from-brand()`. |
 | `surface` | The brand's hue at lightness 0.93 / 0.22, chroma 0.01 at most. The same numbers as `t.surface-from-brand()`. |
 | `error`, `warn`, `caution`, `pass` | Not part of the chain. Fixed defaults, the ones the presets pass: `oklch(0.525 0.214 28.1)` / `oklch(0.694 0.196 27)`, `oklch(0.55 0.161 43.5)` / `oklch(0.76 0.16 55)`, `oklch(0.55 0.113 98.8)` / `oklch(0.82 0.15 103)`, `oklch(0.488 0.165 142.5)` / `oklch(0.72 0.16 145)`. |
@@ -110,6 +111,8 @@ $c: t.theme($palettes: (
 ));
 ```
 
+A generated primary, secondary or tertiary that sRGB cannot show gives up chroma until it can, keeping its lightness and hue, so the hue painted is the one asked for.
+
 A palette you pass is used exactly as given. The brand colour is the only one that is both kept exact and the origin of others: a brand colour is often too light, too dark or too saturated to carry buttons and text, so the primary made from it is adjusted and the brand palette is not.
 
 ### Nested themes
@@ -132,9 +135,10 @@ A default theme (`$default: true`, every preset) applies on `:where(:root)`. A t
 `define-core-theme()` declares each generated colour once, on the shared derivation selector, as a private variable, so it is worked out again on every `[theme]` element from the brand and primary in force there:
 
 ```css
+/* shown without the gamut correction that wraps the three accents */
 :where(:root, [theme]) {
-  --theme--_generated--primary--light: oklch(from var(--color--brand--mode-light) clamp(0.35,l,0.5) clamp(0,c,0.22) h / 1);
-  --theme--_generated--secondary--light: oklch(from var(--color--primary--mode-light) l calc(c / 3) h / 1);
+  --theme--_generated--primary--light: oklch(from var(--color--brand--mode-light) clamp(0.35,l,0.45) clamp(0,c,0.22) h / 1);
+  --theme--_generated--secondary--light: oklch(from var(--color--primary--mode-light) l min(c, max(c / 3, 0.04)) h / 1);
   /* … ten in all: primary, secondary, tertiary, background, surface × light, dark */
 }
 ```
@@ -174,7 +178,7 @@ Derives a contrast-safe palette from any CSS custom property. Lightness is clamp
 
 | Mode | Lightness range | Notes |
 |------|----------------|-------|
-| Light | 0.35 – 0.50 | Safe contrast on `oklch(0.97 …)` backgrounds |
+| Light | 0.35 – 0.45 | Safe contrast on `oklch(0.97 …)` backgrounds |
 | Dark | 0.65 – 0.82 | Safe contrast on `oklch(0.18 …)` backgrounds |
 | Chroma cap | 0.22 | Prevents over-saturation |
 
@@ -268,21 +272,31 @@ For every palette named `{name}`, the following CSS custom properties are emitte
 --color--{name}--contrast   black or white — whichever contrasts more
 --color--{name}--dark       lightness - 0.12
 --color--{name}--darker     lightness - 0.24
+--color--{name}--darkest    lightness - 0.36
 --color--{name}--light      lightness + 0.12
 --color--{name}--lighter    lightness + 0.24
+--color--{name}--lightest   lightness + 0.36
 --color--{name}--dark--contrast
 --color--{name}--darker--contrast
+--color--{name}--darkest--contrast
 --color--{name}--light--contrast
 --color--{name}--lighter--contrast
+--color--{name}--lightest--contrast
 --color--{name}--high       mode-relative: darker in light, lighter in dark
 --color--{name}--higher
+--color--{name}--highest
 --color--{name}--low        mode-relative: lighter in light, darker in dark
 --color--{name}--lower
+--color--{name}--lowest
 --color--{name}--high--contrast
 --color--{name}--higher--contrast
+--color--{name}--highest--contrast
 --color--{name}--low--contrast
 --color--{name}--lower--contrast
+--color--{name}--lowest--contrast
 ```
+
+The colour and its six steps are the palette's seven-step ladder. The `bg` and `stroke` roles have the same ladder.
 
 #### How `--contrast` is chosen
 
@@ -315,6 +329,10 @@ Same set of modifiers under `--color--{name}--bg`:
 --color--{name}--stroke--dark    etc.
 ```
 
+The default stroke of an accent palette is the colour itself wherever a line in it shows: its lightness is kept between 0.42 and 0.55 in light mode and at 0.65 or more in dark mode, hue and chroma kept, inside sRGB. For `background` and `surface` it is a boundary of 4.5:1 or more against the palette's own colour. `$stroke` replaces either.
+
+For `background` and `surface` the low side is not a lightness step. `--stroke--low` is the line of a divider, the edge of a card or a table's row line: the stroke mixed into the palette's colour in oklab, 37.5% stroke in light mode and 44.6% in dark. That is where Material 3 has `outline-variant` between its surface and its outline, so on the presets it is about 1.7:1 against the palette's colour in light mode and 2.1:1 in dark (Material's own: 1.62:1 and 1.98:1). `--stroke--lower` and `--stroke--lowest` are two thirds and one third of that share, so the three run in order from the stroke to the colour. A `$stroke` you pass is mixed the same way. The strong side (`--stroke--high`, …) and every other palette's stroke keep the 0.12 steps.
+
 ### Tints
 
 Transparent versions of the color role:
@@ -334,6 +352,15 @@ Transparent versions of the color role:
                           override with $focus in t.palette()
 ```
 
+### Text role
+
+```
+--color--{name}--text     the colour as text: a link, a heading, a price
+                          override with $text in t.palette()
+```
+
+Every palette but `background` and `surface` has it, custom names included. It is the colour with its lightness held to 0.40 at most in light mode and 0.82 at least in dark, hue and chroma kept, inside sRGB: an accent that is right for a fill is often too light to read as text. In a `[palette]` scope it is `--palette-color--text`. The Material adapter points the labels Angular Material paints in an accent at it.
+
 ## Lightness step configuration
 
 The `dark`/`light` lightness steps are controlled by SCSS variables in `_variables.scss`. Override before importing if needed:
@@ -342,6 +369,7 @@ The `dark`/`light` lightness steps are controlled by SCSS variables in `_variabl
 @use '@cpangular/cp-theming-core/scss/variables' with (
   $theme-step-1: 0.10,  // default 0.12  — dark / light
   $theme-step-2: 0.20,  // default 0.24  — darker / lighter
+  $theme-step-3: 0.30,  // default 0.36  — darkest / lightest
 );
 @use '@cpangular/cp-theming-core/scss/theme' as t;
 ```
