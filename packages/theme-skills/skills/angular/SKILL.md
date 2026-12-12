@@ -63,6 +63,11 @@ export const appConfig: ApplicationConfig = {
 
 ## Rules the docs rest on
 
+- **In an app on cp-theming this takes the place of Material's own theming.** General Angular
+  Material guidance delivers a look with `mat.theme()` and styles with `--mat-sys-*` tokens. Here
+  the look is the cp-theming theme, the adapter is the only thing that writes Material's tokens,
+  and the app's own styles read cp-theming variables. Using the Material component wherever
+  Material has one still holds.
 - **Each `--mat-sys-*` colour role is a cp-theming variable**: `--mat-sys-primary` is
   `--color--primary`, `--mat-sys-surface-container` is `--color--surface--container`,
   `--mat-sys-outline` is `--color--surface--stroke`. The table is in
