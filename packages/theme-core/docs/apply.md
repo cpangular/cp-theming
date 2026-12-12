@@ -1,20 +1,21 @@
 # Apply mixins
 
-The apply system is a composable set of SCSS mixins for attaching palette colors and container styling to elements. All mixins operate purely through CSS custom properties — no class names or JS required.
+The apply system is a set of small SCSS mixins that put a palette and a surface on an element. Each one does one thing and they stack on the same element. All of them work through CSS custom properties; `define-core-theme()` emits the same layers as HTML attributes, so no class names or JS are required.
 
-## Overview: the layered composition model
-
-Apply mixins form a stack. Each layer builds on the previous:
+## Overview: the layers
 
 ```
-Layer 0 — radius() + padding()   — optional layout overrides
-Layer 1 — apply-palette(name)    — selects a palette, sets --palette-color* vars
-Layer 1b — tone(modifier)        — optional: shifts the base palette step
-Layer 2 — container() | filled() | outlined() — surface treatment, sets --container-* vars
-Layer 3 — stroke()               — optional inset border
+apply-palette(name)   selects a palette: sets the --palette-color* vars and the text colour
+tone(modifier)        optional: moves the palette to another step of its ladder
+bg(modifier?)         a tonal fill (the palette's bg role); the text keeps the palette's colour
+filled(modifier?)     a solid fill (the palette's colour); the text becomes its contrast
+outlined()            an inset border in the palette's stroke colour
+shape(size)           corner radius from the --shape--* scale
+container()           padding, and nothing else
+radius(…), padding(…) per-corner and per-side overrides
 ```
 
-Always call `apply-palette` (or use the `[palette]` attribute) before any Layer 2 mixin.
+`apply-palette` (or the `[palette]` attribute) comes first: every other layer reads the `--palette-color*` variables it sets. `tone` comes after it and before the surface layers. The rest combine in any order: `bg` + `outlined` + `shape` + `container` is a tinted, bordered, rounded, padded card.
 
 ---
 
@@ -28,15 +29,16 @@ All mixins are accessible from the single entry-point import:
 
 ---
 
-## Layer 1: `t.apply-palette($name)`
+## `t.apply-palette($name)`
 
-Selects a named palette by forwarding all `--color--{name}--*` vars onto the `--palette-color--*` namespace on the current element. Also sets `color: var(--palette-color)`.
+Selects a named palette: points the `--palette-color*` variables at that palette's `--color--{name}*` variables on the current element, sets `color: var(--palette-color)` and sets `--container--stroke` to the palette's stroke role (so `outlined()` works with just a palette).
 
-Downstream mixins (`container`, `filled`, etc.) are palette-agnostic — they always read `--palette-color--*`.
+The other layers are palette-agnostic: they always read `--palette-color*`.
 
 ```scss
 .my-card {
   @include t.apply-palette(primary);
+  @include t.bg();
   @include t.container();
 }
 ```
@@ -44,93 +46,109 @@ Downstream mixins (`container`, `filled`, etc.) are palette-agnostic — they al
 The `[palette="name"]` HTML attribute does the same thing without writing any SCSS:
 
 ```html
-<div palette="primary" container>…</div>
+<div palette="primary" bg container>…</div>
 ```
 
-### `--palette-color--*` vars set by `apply-palette`
+### `--palette-color*` vars set by `apply-palette`
+
+A palette scope exposes a window of three steps per role: the step itself, one step higher and one step lower. The full ladder (`--dark`, `--lighter`, `--highest`, …) is on the palette's own `--color--{name}*` variables.
 
 | CSS variable | Source |
 |-------------|--------|
 | `--palette-color` | `--color--{name}` (identity color) |
 | `--palette-color--contrast` | `--color--{name}--contrast` |
-| `--palette-color--dark` / `--light` / etc. | Full lightness step set |
-| `--palette-color--high` / `--low` / etc. | Mode-relative aliases |
-| `--palette-color--bg` | `--color--{name}--bg` |
-| `--palette-color--bg--contrast` / `--dark` / etc. | Full bg derivatives |
-| `--palette-color--stroke` | `--color--{name}--stroke` |
-| `--palette-color--stroke--contrast` / etc. | Full stroke derivatives |
+| `--palette-color--high` / `--low` | One ladder step up / down, mode-relative |
+| `--palette-color--high--contrast` / `--low--contrast` | Their contrasts |
+| `--palette-color--bg`, `--bg--contrast`, `--bg--high`, `--bg--low` (and the two contrasts) | The same window of the `bg` role |
+| `--palette-color--stroke`, `--stroke--contrast`, `--stroke--high`, `--stroke--low` (and the two contrasts) | The same window of the `stroke` role |
 | `--palette-color--tint-1` … `--tint-5` | 10%–80% transparent tints |
 | `--palette-color--focus` | Per-palette focus ring color |
+| `--palette-color--text` | The colour as text, `--color--{name}--text`. Cleared (`initial`) in a `background` or `surface` scope, which have no text role |
+
+On `background` and `surface` the identity colour is the fill itself, so their text with `bg()` on the same element is the bg role's contrast (black or white), not the identity colour. In a rule of your own, include `apply-palette()` before `bg()`.
 
 ---
 
-## Layer 1b: `t.tone($modifier)`
+## `t.tone($modifier)`
 
-Shifts the base `--palette-color` and `--palette-color--bg` variables to a lightness modifier step. All downstream layer 2 mixins then operate on the toned values automatically.
+Moves the three-step window along the palette's seven-step, mode-relative ladder, for all three roles. Every layer after it then works on the toned values, and `--high` / `--low` stay one step either side of the new centre (held at the ends of the ladder).
 
-Must be called after `apply-palette`, before `container`/`filled`/`outlined`.
+Call it after `apply-palette`, before `bg` / `filled` / `outlined`.
 
 ```scss
 @include t.apply-palette(primary);
-@include t.tone(low);              // use the "low" (lighter in light mode) step as base
-@include t.container();
+@include t.tone(low);              // the "low" step (lighter in light mode) becomes the base
+@include t.bg();
 ```
 
 | `$modifier` | Description |
 |-------------|-------------|
-| `high` / `higher` | Mode-relative darker (light mode) / lighter (dark mode) |
-| `low` / `lower` | Mode-relative lighter (light mode) / darker (dark mode) |
-| `dark` / `darker` | Absolute lightness decrease |
-| `light` / `lighter` | Absolute lightness increase |
+| `high` / `higher` / `highest` | Darker in light mode, lighter in dark mode: one, two or three steps |
+| `low` / `lower` / `lowest` | Lighter in light mode, darker in dark mode: one, two or three steps |
+
+Any other value is ignored: there is no `dark` or `light` tone. For a step that does not follow the mode, read the palette's own variable (`--color--{name}--dark`, `--color--{name}--light`).
 
 The `[tone="modifier"]` HTML attribute works with `[palette]`:
 
 ```html
-<div palette="primary" tone="low" container>…</div>
+<div palette="primary" tone="low" bg>…</div>
 ```
 
 ---
 
-## Layer 2: surface mixins
+## Surface layers
 
-These set `--container--text`, `--container--text-emphasis`, `--container--text-deemphasis`, `--container--stroke`, apply `background-color`, and call the geometry mixin internally.
+### `t.bg($modifier?)`
 
-### `t.container($modifier?)`
-
-Uses the palette's `bg` role as background. Default surface treatment — use for cards, panels, dialogs.
+A tonal fill: the palette's `bg` role, an opaque tint of the palette's hue. The text keeps the colour `apply-palette` gave it, so this is coloured text on a tinted surface (a chip, a pill, a quiet card). Use for cards, panels and anything that should carry the palette without shouting.
 
 ```scss
-@include t.container();
-@include t.container(high);   // bg--high step as background
+@include t.bg();
+@include t.bg(high);   // --palette-color--bg--high as the fill; `low` is the other one
 ```
 
 ### `t.filled($modifier?)`
 
-Uses the palette's `color` (identity) role as background. Use for primary action buttons, badges, chips.
+A solid fill: the palette's `color` (identity) role, with the text in its contrast. Use for primary action buttons, badges, chips.
 
 ```scss
 @include t.filled();
-@include t.filled(dark);      // identity--dark step as background
+@include t.filled(high);   // --palette-color--high as the fill; `low` is the other one
 ```
+
+`filled()` declares the three text variables below against its fill, and sets `--container--stroke` to the palette's bg role, so an `outlined()` on the same element draws its border in the tint.
 
 ### `t.outlined()`
 
-Transparent background with palette color text and stroke. Use for ghost buttons, outlined chips.
+An inset border in `--container--stroke`. It draws no fill and changes no text colour: on its own it is the ghost-button look (the palette's text colour, a border, nothing behind it), and it composes with `bg()` or `filled()`.
 
 ```scss
+@include t.apply-palette(primary);
 @include t.outlined();
 ```
 
-### Container surface vars set by Layer 2
+It sets `--container--stroke-width` from `--stroke-width` (default `1px`), which `container()` adds to its padding so content does not move when a border is added:
+
+```css
+.my-card { --stroke-width: 2px; }
+```
+
+### How the fills and the border are drawn
+
+`bg()` and `filled()` draw the fill as a `::before` pseudo-element behind the content, and `outlined()` draws the border as an `::after`, all three at the same outer edge, so they line up when combined. The element itself gets `position: relative` (and `isolation: isolate` for the fills). Keep that in mind when the element has pseudo-elements of its own.
+
+On an element without padding (an inline `<span>`), the surface bleeds a little past the text, `0.1em` above and below and `0.3em` at the sides, without moving it. `container()` sets that bleed to zero, pinning the surface to the padded box. Override it with `--bg-bleed`, or per axis with `--bg-bleed-block` / `--bg-bleed-inline`.
+
+### Text vars
 
 | CSS variable | Description |
 |-------------|-------------|
-| `--container--text` | Blended body text (contrast × `--weight--text-blend`) |
-| `--container--text-emphasis` | Full contrast — white or black |
-| `--container--text-deemphasis` | De-emphasized text (contrast × `--weight--text-deemphasis-blend`) |
-| `--container--stroke` | Stroke border color for the active surface |
+| `--container--text` | The text colour for where the element is: the fill's contrast (white or black) |
+| `--container--text-emphasis` | The same |
+| `--container--text-deemphasis` | Muted text: that contrast mixed with the fill at `--weight--text-deemphasis-blend` |
+| `--container--stroke` | The border colour `outlined()` draws: the palette's stroke role, or its bg role inside `filled()` |
 
-Use them in component styles:
+Core declares the three text variables for the page on every theme element (against the background), and `filled()` declares them again against its own fill. `bg()` and `outlined()` leave them as they are. So they are always defined:
 
 ```css
 .card-title { color: var(--container--text-emphasis); }
@@ -139,29 +157,29 @@ Use them in component styles:
 
 ---
 
-## Layer 3: `t.stroke()`
+## Geometry layers
 
-Renders an inset `::after` pseudo-element border using `--container--stroke`. The border sits inside the element bounds and shares the computed corner radii from the geometry layer.
+### `t.shape($size)`
 
-Also sets `--container--stroke-width`, which the geometry layer adds to padding automatically so content is never displaced by the border.
+Rounds the corners from the theme's shape scale: `xxs`, `xs`, `sm`, `md`, `lg`, `xl`, `xxl` or `full`. It sets `--container--radius` to `var(--shape--{size})` and `border-radius`; the fill and the border follow.
 
 ```scss
-@include t.apply-palette(primary);
-@include t.outlined();
-@include t.stroke();           // render the inset border
+@include t.shape(md);
 ```
 
-Override border width:
+(`t.shape(…)` with named arguments, in `t.theme()`, is the function that sets the scale itself.)
 
-```css
-.my-card { --stroke-width: 2px; }
+### `t.container()`
+
+Containment only: padding, by default `--space--lg` on every side, which follows the density scale. No fill and no colour. It also resolves the corner radius, so a `t.radius()` or an inline `--container--radius` takes effect without `shape()`.
+
+```scss
+@include t.container();
 ```
 
----
+### `t.radius(…)`
 
-## Layer 0a: `t.radius(…)`
-
-Sets `--container--radius--*` variables on the current element. The geometry layer (called internally by all Layer 2 mixins) resolves per-corner radius from these with the priority:
+Sets `--container--radius--*` variables on the current element. `shape()` and `container()` resolve each corner from them with the priority:
 
 ```
 individual corner > top/bottom side > left/right side > all
@@ -182,24 +200,23 @@ individual corner > top/bottom side > left/right side > all
 ```scss
 // Full pill top, squared bottom
 @include t.radius($top: var(--shape--full), $bottom: 0px);
+@include t.container();
 
 // Override just one corner
 @include t.radius($br: var(--shape--xl));
 ```
 
-Use shape tokens from the active theme (`--shape--xxs` through `--shape--full`) or any static length.
+Use shape tokens from the active theme (`--shape--xxs` through `--shape--full`) or any static length. Include it before `container()` or `shape()` on the same element, or set it on an element that also has one of them: on its own it only sets variables.
 
----
+### `t.padding(…)`
 
-## Layer 0b: `t.padding(…)`
-
-Sets `--container--padding--*` variables on the current element. The geometry layer resolves per-side padding with the priority:
+Sets `--container--padding*` variables on the current element. `container()` resolves each side with the priority:
 
 ```
 individual side > axis pair > all > --space--lg (density default)
 ```
 
-Padding automatically adds `--container--stroke-width` (set by `stroke()`) so content is never displaced by an inset border.
+and adds `--container--stroke-width` (set by `outlined()`), so content is never displaced by the border.
 
 | Parameter | CSS variable set | Description |
 |-----------|-----------------|-------------|
@@ -213,30 +230,32 @@ Padding automatically adds `--container--stroke-width` (set by `stroke()`) so co
 
 ```scss
 @include t.padding($block: var(--space--sm), $inline: var(--space--md));
+@include t.container();
 ```
-
-All values default to `--space--lg` when unset, which is density-reactive and scales with `--density-scale`.
 
 ---
 
 ## HTML attributes (emitted by `define-core-theme()`)
 
-These attribute selectors are emitted by `@include t.define-core-theme()` in your root stylesheet.
+These attribute selectors are emitted by `@include t.define-core-theme()` (or `dist/core.css`). The surface, shape and tone attributes need a `palette` attribute on the same element.
 
 | HTML | SCSS equivalent |
 |------|----------------|
 | `palette="primary"` | `@include t.apply-palette(primary)` |
-| `palette="primary" container` | `apply-palette` + `container()` |
+| `palette="primary" bg` | `apply-palette` + `bg()` |
 | `palette="primary" filled` | `apply-palette` + `filled()` |
 | `palette="primary" outlined` | `apply-palette` + `outlined()` |
-| `palette="primary" tone="low" container` | `apply-palette` + `tone(low)` + `container()` |
-| `class="stroke"` | `@include t.stroke()` |
-| `elevated="2"` | `box-shadow: var(--elevation-2--shadow)` |
-| `themeDensity="-2"` | Override density scale to -2 on this subtree |
+| `palette="primary" container` | `apply-palette` + `container()` |
+| `palette="primary" shape="md"` | `apply-palette` + `shape(md)` |
+| `palette="primary" tone="low" bg` | `apply-palette` + `tone(low)` + `bg()` |
+| `elevated="2"` | `box-shadow: var(--elevation-2--shadow)` (0 to 5; no palette needed) |
+| `themeDensity="-2"` | Density scale −2 on this subtree (−5 to 5; no palette needed) |
+
+The attributes take no modifier: `bg="high"` is the same as `bg`. For a modifier, use the mixin or put `tone` on the element.
 
 ```html
-<!-- A filled card with a border and reduced density -->
-<article palette="surface" container themeDensity="-1">
-  <header palette="primary" filled>…</header>
+<!-- A tinted, padded card with a filled header, slightly more compact -->
+<article palette="surface" bg container shape="md" themeDensity="-1">
+  <header palette="primary" filled container>…</header>
 </article>
 ```

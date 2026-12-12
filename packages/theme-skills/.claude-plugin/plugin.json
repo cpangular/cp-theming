@@ -1,0 +1,6 @@
+{
+  "name": "cp-theming",
+  "description": "cp-theming, the CSS-variable theming system (@cpangular/cp-theming-core, -ng-core, -ng-material): defining a theme in Sass, styling with its palettes, attributes and tokens, the Angular wrapper and the Angular Material adapter. An index over the packages' own docs.",
+  "author": { "name": "cpangular" },
+  "repository": "https://github.com/cpangular/cp-theming"
+}

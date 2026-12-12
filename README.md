@@ -1,6 +1,6 @@
 # cp-theming
 
-> **Status: Early Development** — Core SCSS authoring API is functional. Most packages are stubs.
+> **Status: pre-release (0.x)** — `theme-core`, `theme-ng-core` and `theme-ng-material` are implemented and published. `theme-m3` and `demos/demo-material` are stubs.
 
 A modern CSS-variable-based theming system for Angular applications. All color derivatives are computed at **runtime by the browser** via CSS relative color syntax (`oklch(from ...)`). Angular Material is an optional adapter layer, not a core dependency.
 
@@ -32,10 +32,10 @@ exact version (see the repository's Releases).
 | Package | npm | Status |
 |---|---|---|
 | `packages/theme-core` | `@cpangular/cp-theming-core` | 🟡 In Progress — SCSS real, TS API real (Phase 3 done), harness in `test/` (Phase 8 done), cascade: core derives once, a theme is one rule (Phase 9 done), contrast by luminance step (Phase 10 done), palette chain: `brand` and `tertiary` are core palettes and a theme passes only the colours it has (Phase 14 done), generated accents kept inside sRGB so their hue is the one painted (Phase 14c done), a theme without a brand has its primary as its brand palette (Phase 14d done); Phase 19 (issues #7, #10, #8): every documented Sass entry point resolves through `exports` in the Angular CLI with no include path, the opt-in page rule `t.apply-document-base()` / `css/base`, and `$contrast: prefer-white \| prefer-black` on `t.palette()`; (issue #15) a `text` role for every accent palette, `--color--{name}--text` (the colour held to a lightness that reads as text; `$text` replaces it), and an accent stroke that is the accent itself wherever a line in it shows, per mode, inside sRGB; (issue #12) five container colours for the surface, `--color--surface--container-lowest` to `-highest`, at Material 3's distances, and a de-emphasis weight per mode (63% / 93%); (issue #13) `--container--text`, `--container--text-emphasis` and `--container--text-deemphasis` on every theme element, against the background; (issue #11) Material's three-layer shadows as the elevation levels |
-| `packages/theme-ng-core` | `@cpangular/cp-theming-ng-core` | ✅ Done — `ThemeService`, `ThemeDirective`, `ThemeModeDirective` |
+| `packages/theme-ng-core` | `@cpangular/cp-theming-ng-core` | ✅ Done — `provideTheme()`, `ThemeService`, `ThemeDirective`, `ThemeModeDirective`, `ThemeDensityDirective` (see its [README](packages/theme-ng-core/README.md)) |
 | `packages/theme-ng-material` | `@cpangular/cp-theming-ng-material` | ✅ Done — every `--mat-sys-*` token Angular Material 22 reads (186 declared), colour roles from Material's own role tables (Phase 11 done), tertiary roles from `--color--tertiary` (Phase 14 done), `[palette]` scopes for the eight accent palettes, five measured component patches in `apply-material-overrides()` (Phase 15 done), the labels Material paints in an accent from core's text role and its lines from the stroke role, declared on the theme elements and `[palette]` scopes so a value set on a wrapper reaches the component (Phase 19, issues #15 and #9; see its [README](packages/theme-ng-material/README.md)), the five surface containers read from core's container colours and `on-surface-variant` as core's muted-text mix against the surface (issues #12 and #13), density scopes |
-| `packages/theme-material` | `@cpangular/cp-theming-material` | ⬛ Stub |
 | `packages/theme-m3` | `@cpangular/cp-theming-m3` | ⬛ Stub |
+| `packages/theme-skills` | not published | ✅ Done — the `cp-theming` plugin for Claude Code (see Skills for Claude Code below) |
 
 ## Demos
 
@@ -99,10 +99,10 @@ from a branch → `gh-pages`, `/ (root)`). The site includes `demos/demo-core` a
 
 Versions, tags and publishing run through [cpdevtools/git-flow](https://github.com/cpdevtools/git-flow).
 Every manifest carries the placeholder `0.0.0-MAIN`; the real version is the one line in
-`.publish/versions.yml` (`0.1.0-alpha.0`). Every push keeps a draft release PR from the branch into
+`.publish/versions.yml`. Every push keeps a draft release PR from the branch into
 `release/<branch>` up to date; merging that PR builds, packs and publishes the three packages to
 GitHub Packages. A branch with a slash publishes pre-releases that carry its name
-(`0.1.0-feature.<name>.alpha.0`); `main` publishes `0.1.0-alpha.0` itself. Merging a release PR,
+(`0.2.0-feature.<name>.alpha.0`); `main` publishes the version as written (`0.2.0-alpha.1`). Merging a release PR,
 merging into `main` and `pnpm gitflow version` are done by hand.
 
 | Package | Packed from | Contents |
@@ -141,6 +141,14 @@ state layers also need typed `calc()` division (a percentage divided by `100%`),
 builds above evaluate; the oldest versions that do have not been checked, and a browser without it
 shows Material components without hover, focus and press layers.
 
+### Skills for Claude Code
+
+[`packages/theme-skills`](packages/theme-skills) is the `cp-theming` plugin: three skills (`theme`,
+`styling`, `angular`) that index this README, the packages' READMEs and the pages under
+`packages/theme-core/docs/`, which stay the one place cp-theming is documented in markdown.
+`pnpm sync.skills` copies those pages into the plugin after a change to them, and `pnpm test`
+fails when the copies are stale.
+
 ---
 
 ## Getting Started
@@ -154,6 +162,7 @@ pnpm --filter @acme/theme pack:check   # the example theme package: build, then 
 pnpm --filter @cpangular/cp-theming-ng-material build   # the adapter's CSS; the docs app reads it, so run it before `npx ng build docs` after a change in scss/
 pnpm test          # CSS checks (node --test) + TypeScript API tests (vitest) in both packages, and the docs examples
 pnpm fix           # format all files with prettier
+pnpm sync.skills   # after a change to a README or a page under docs/: copy them into the Claude Code plugin (packages/theme-skills)
 pnpm --filter @cpangular/cp-theming-ng-core build   # the Angular wrapper (ng-packagr → dist/theme-ng-core); needs core built
 
 # Browser check of the cascade (Playwright, Chromium + Firefox; local only)
@@ -230,6 +239,6 @@ brand's hue. A theme that passes a primary and no brand has that primary as its 
 - **Pass what you have** — the brand colour is kept exact, and a theme that passes none uses its primary as the brand; the primary, accents and neutrals a theme leaves out are generated from the nearest colour it passed
 - **Per-palette focus color** — focus ring is derived per palette, not global
 - **Framework-agnostic core** — `theme-core` has zero Angular dependency
-- **M3 only** — `theme-material` targets Angular Material 17+ (M3). No M2 support.
+- **M3 only** — `theme-ng-material` targets Angular Material 22 (M3). No M2 support.
 
 See [PLAN.md](PLAN.md) for the full architecture and CSS variable reference.
