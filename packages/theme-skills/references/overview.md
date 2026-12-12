@@ -104,7 +104,7 @@ Every manifest carries the placeholder `0.0.0-MAIN`; the real version is the one
 `.publish/versions.yml`. Every push keeps a draft release PR from the branch into
 `release/<branch>` up to date; merging that PR builds, packs and publishes the three packages to
 GitHub Packages. A branch with a slash publishes pre-releases that carry its name
-(`0.2.0-feature.<name>.alpha.0`); `main` publishes the version as written (`0.2.0-alpha.1`). Merging a release PR,
+(`0.2.0-feature.<name>.alpha.0`); `main` publishes the version as written. Merging a release PR,
 merging into `main` and `pnpm gitflow version` are done by hand.
 
 | Package                             | Packed from                                                                                                                                  | Contents                          |
